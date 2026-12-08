@@ -22,6 +22,9 @@ API.
 | `phpdot/contracts` | `^0.7` |
 | `phpdot/package` | `^0.7` |
 | `psr/container` | `^2.0` |
+| `psr/http-message` | `^2.0` |
+| `psr/http-server-handler` | `^1.0` |
+| `psr/http-server-middleware` | `^1.0` |
 | `twig/twig` | `^3.10` |
 
 `phpdot/config` and `phpdot/container` are `require-dev` only (`phpdot/container` also appears in
@@ -93,6 +96,30 @@ long as one request. They are registered automatically. Each group works once it
 On a page where no route matched or no session exists — an error page — `route_is()` is false,
 `current_url()` and `csrf_token()` are empty, and nothing throws. A function whose package is not installed
 throws `MissingServiceException`, naming the service it needs.
+
+### Status pages
+
+`Middleware\StatusPages` gives a page to a response that has a status and no body — the router's own 404 or
+405, a bare 403:
+
+```php
+use PHPdot\Template\Middleware\StatusPages;
+
+new StatusPages($view, [
+    404 => 'Errors/not-found.html.twig',
+    403 => 'Errors/status.html.twig',
+    405 => 'Errors/status.html.twig',
+], tracer: $tracer);
+```
+
+The status and the headers are kept; only the body is filled. A response that already has a body, a status
+without a template, and a request that accepts JSON are left alone. The template receives `status` and
+`trace` — the trace id when a tracer is given, else null — so a visitor can report a reference that finds
+their request in the logs:
+
+```twig
+{% if trace %}<p class="muted">Reference: {{ trace }}</p>{% endif %}
+```
 
 ### Output formatting
 

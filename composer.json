@@ -20,6 +20,9 @@
         "phpdot/contracts": "^0.7",
         "phpdot/package": "^0.7",
         "psr/container": "^2.0",
+        "psr/http-message": "^2.0",
+        "psr/http-server-handler": "^1.0",
+        "psr/http-server-middleware": "^1.0",
         "twig/twig": "^3.10"
     },
     "suggest": {
@@ -41,6 +44,7 @@
         "phpdot/container": "^0.7",
         "phpdot/http": "^0.7",
         "phpdot/http-middleware": "^0.7",
+        "phpdot/logs": "^0.7",
         "phpdot/routing": "^0.7",
         "phpdot/session": "^0.7",
         "phpstan/phpstan": "^2.0",
