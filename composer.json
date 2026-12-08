@@ -17,21 +17,32 @@
     ],
     "require": {
         "php": ">=8.5",
+        "phpdot/contracts": "^0.7",
         "phpdot/package": "^0.7",
         "psr/container": "^2.0",
         "twig/twig": "^3.10"
     },
     "suggest": {
         "ext-tidy": "The HTML formatter (template.format) is on by default; install ext-tidy, or set template.format to false where the extension cannot be installed.",
+        "phpdot/bun": "Enables the css() and js() template functions, which resolve an entry through the build manifest.",
         "phpdot/console": "Enables the template:clear command (the class stays inert until something loads it, so standalone consumers do not need it installed).",
         "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
+        "phpdot/http-middleware": "Enables the csp_nonce() template function, which reads the request's CspNonce.",
+        "phpdot/i18n": "A translator for the t() and locale() template functions; any implementation of the contracts interfaces works.",
+        "phpdot/routing": "Enables the url(), route_is() and current_url() template functions.",
+        "phpdot/session": "Enables the csrf_token() template function, which reads the request's SessionScope.",
         "symfony/console": "The template:clear command is a Symfony console command; the class stays inert until a console loads it."
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/bun": "^0.7",
         "phpdot/config": "^0.7",
         "phpdot/console": "^0.7",
         "phpdot/container": "^0.7",
+        "phpdot/http": "^0.7",
+        "phpdot/http-middleware": "^0.7",
+        "phpdot/routing": "^0.7",
+        "phpdot/session": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0",

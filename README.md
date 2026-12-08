@@ -19,6 +19,7 @@ API.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
+| `phpdot/contracts` | `^0.7` |
 | `phpdot/package` | `^0.7` |
 | `psr/container` | `^2.0` |
 | `twig/twig` | `^3.10` |
@@ -62,6 +63,36 @@ $twig = $view->environment();   // escape hatch to the underlying Twig\Environme
 
 `TemplateConfig` carries namespaced paths, an optional compiled-template `cache`, and the `debug`,
 `strictVariables`, `autoReload`, and `autoescape` flags.
+
+### Template functions
+
+The package ships the Twig functions an application needs, each reading its service from the container at
+the moment it is called — the Twig environment lives as long as the worker, the route, session and nonce as
+long as one request. They are registered automatically. Each group works once its package is installed:
+
+| Function | Does | Needs |
+|---|---|---|
+| `url('name', {params}, {query})` | URL of a named route — absolute when the router knows the host | `phpdot/routing` |
+| `route_is('mail')`, `route_is(['a', 'b'])` | Whether the current route is, or lives under, a name | `phpdot/routing` |
+| `current_url()` | Address of this page, query included | `phpdot/routing` |
+| `t('key', {params})` | Translation | a `MessageTranslatorInterface` (`phpdot/i18n`) |
+| `locale()` | Language in use, such as `en` | a `LocaleAwareInterface` (`phpdot/i18n`) |
+| `css('entry')`, `js('entry')` | Address of a built asset, on the base URL the build is configured with | `phpdot/bun` |
+| `csrf_token()` | CSRF token of the request's session | `phpdot/session` |
+| `csp_nonce()` | Nonce for an inline script tag | `phpdot/http-middleware` |
+| `value\|embed` | The value as JSON that is safe inside a `<script>` tag | — |
+
+```twig
+<html lang="{{ locale() }}">
+<link rel="stylesheet" href="{{ css('app.css') }}">
+<a href="{{ url('mail.open', {id: 5}) }}" class="{{ route_is('mail') ? 'is-active' }}">{{ t('nav.mail') }}</a>
+<form method="post"><input type="hidden" name="_token" value="{{ csrf_token() }}"></form>
+<script nonce="{{ csp_nonce() }}">window.boot = {{ boot|embed }};</script>
+```
+
+On a page where no route matched or no session exists — an error page — `route_is()` is false,
+`current_url()` and `csrf_token()` are empty, and nothing throws. A function whose package is not installed
+throws `MissingServiceException`, naming the service it needs.
 
 ### Output formatting
 
