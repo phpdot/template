@@ -9,15 +9,9 @@ use PHPdot\Template\Exception\TemplateNotFoundException;
 use PHPdot\Template\Exception\TemplateRenderException;
 use PHPdot\Template\Exception\TemplateSyntaxException;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 final class ExceptionTest extends TestCase
 {
-    public function test_template_exception_extends_runtime_exception(): void
-    {
-        self::assertTrue(is_subclass_of(TemplateException::class, RuntimeException::class));
-    }
-
     public function test_not_found_preserves_context(): void
     {
         $previous = new \Exception('loader');

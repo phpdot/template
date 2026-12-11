@@ -81,7 +81,8 @@ final class ExtensionsTest extends TestCase
     #[Test]
     public function onAPageWhereNothingMatchedTheRouteFunctionsStayQuiet(): void
     {
-        self::assertSame('no []', $this->render("{{ route_is('mail') ? 'yes' : 'no' }} [{{ current_url() }}]"));
+        $withoutARoute = $this->render("{{ route_is('mail') ? 'yes' : 'no' }} [{{ current_url() }}]");
+        self::assertSame('no []', $withoutARoute);
 
         $this->container->set(CurrentRoute::class, new CurrentRoute());
 
@@ -101,7 +102,8 @@ final class ExtensionsTest extends TestCase
     #[Test]
     public function csrfTokenIsTheSessionsTokenAndEmptyWithoutASession(): void
     {
-        self::assertSame('[]', $this->render('[{{ csrf_token() }}]'));
+        $withoutAScope = $this->render('[{{ csrf_token() }}]');
+        self::assertSame('[]', $withoutAScope);
 
         $scope = new SessionScope();
         $this->container->set(SessionScope::class, $scope);
