@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * Template functions for built assets: css() and js() give the address of an entry's built file.
- * The manifest is read on each call, so a rebuild is picked up without restarting the worker.
+ * The addresses come from whatever the container binds to the asset contract: the build manifest in an
+ * application, a fake in tests.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -12,8 +13,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Template\Extension;
 
-use PHPdot\Bun\Resources\AssetPipeline;
 use PHPdot\Container\Attribute\Singleton;
+use PHPdot\Contracts\Asset\AssetUrlsInterface;
 use PHPdot\Template\Exception\MissingServiceException;
 use Psr\Container\ContainerInterface;
 use Twig\Extension\AbstractExtension;
@@ -32,22 +33,22 @@ final class AssetExtension extends AbstractExtension
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('css', fn(string $entry): string => $this->pipeline('css()')->manifest()->css($entry)),
-            new TwigFunction('js', fn(string $entry): string => $this->pipeline('js()')->manifest()->js($entry)),
+            new TwigFunction('css', fn(string $entry): string => $this->urls('css()')->css($entry)),
+            new TwigFunction('js', fn(string $entry): string => $this->urls('js()')->js($entry)),
         ];
     }
 
     /**
-     * @throws MissingServiceException When the container has no asset pipeline.
+     * @throws MissingServiceException When the container has no asset addresses.
      */
-    private function pipeline(string $function): AssetPipeline
+    private function urls(string $function): AssetUrlsInterface
     {
-        $pipeline = $this->container->has(AssetPipeline::class) ? $this->container->get(AssetPipeline::class) : null;
+        $urls = $this->container->has(AssetUrlsInterface::class) ? $this->container->get(AssetUrlsInterface::class) : null;
 
-        if (!$pipeline instanceof AssetPipeline) {
-            throw MissingServiceException::for($function, AssetPipeline::class);
+        if (!$urls instanceof AssetUrlsInterface) {
+            throw MissingServiceException::for($function, AssetUrlsInterface::class);
         }
 
-        return $pipeline;
+        return $urls;
     }
 }

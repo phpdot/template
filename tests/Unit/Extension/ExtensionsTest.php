@@ -14,7 +14,9 @@ namespace PHPdot\Template\Tests\Unit\Extension;
 
 use PHPdot\Bun\Bun;
 use PHPdot\Bun\Config\BunConfig;
+use PHPdot\Bun\Manifest\ManifestAssetUrls;
 use PHPdot\Bun\Resources\AssetPipeline;
+use PHPdot\Contracts\Asset\AssetUrlsInterface;
 use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
 use PHPdot\Http\Factory\ResponseFactory;
@@ -135,7 +137,7 @@ final class ExtensionsTest extends TestCase
             'css/app-QZ.css' => ['entryPoint' => 'app.css'],
         ]]));
         $config = new BunConfig(resourcesDir: $root . '/resources', outputDir: $root . '/public/build', baseUrl: 'https://cdn.example/build');
-        $this->container->set(AssetPipeline::class, new AssetPipeline(new ReflectionClass(Bun::class)->newInstanceWithoutConstructor(), $config));
+        $this->container->set(AssetUrlsInterface::class, new ManifestAssetUrls(new AssetPipeline(new ReflectionClass(Bun::class)->newInstanceWithoutConstructor(), $config)));
 
         try {
             $rendered = $this->render("{{ js('app.ts')|raw }} {{ css('app.css')|raw }}");
@@ -147,6 +149,24 @@ final class ExtensionsTest extends TestCase
         }
 
         self::assertSame('https://cdn.example/build/js/app-BX.js https://cdn.example/build/css/app-QZ.css', $rendered);
+    }
+
+    #[Test]
+    public function cssAndJsTakeTheirAddressesFromWhateverTheContractIsBoundTo(): void
+    {
+        $this->container->set(AssetUrlsInterface::class, new class implements AssetUrlsInterface {
+            public function css(string $entry): string
+            {
+                return '/fake/' . $entry;
+            }
+
+            public function js(string $entry): string
+            {
+                return '/fake/' . $entry;
+            }
+        });
+
+        self::assertSame('/fake/app.ts /fake/app.css', $this->render("{{ js('app.ts')|raw }} {{ css('app.css')|raw }}"));
     }
 
     #[Test]
@@ -167,8 +187,8 @@ final class ExtensionsTest extends TestCase
             't' => ["{{ t('key') }}", MessageTranslatorInterface::class],
             'locale' => ['{{ locale() }}', LocaleAwareInterface::class],
             'csp_nonce' => ['{{ csp_nonce() }}', CspNonce::class],
-            'css' => ["{{ css('app.css') }}", AssetPipeline::class],
-            'js' => ["{{ js('app.ts') }}", AssetPipeline::class],
+            'css' => ["{{ css('app.css') }}", AssetUrlsInterface::class],
+            'js' => ["{{ js('app.ts') }}", AssetUrlsInterface::class],
         ];
     }
 
