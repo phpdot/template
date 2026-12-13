@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Template\Tests\Integration;
 
-use PHPdot\Package\Manifest;
-use PHPdot\Package\PackageInfo;
 use PHPdot\Template\EngineFactory;
 use PHPdot\Template\HtmlFormatter;
 use PHPdot\Template\TemplateConfig;
@@ -48,18 +46,7 @@ final class EndToEndTest extends TestCase
         $container = new ArrayContainer();
         $container->set(GreetingExtension::class, new GreetingExtension());
 
-        $info = new PackageInfo(
-            name: 'acme/greet',
-            description: '',
-            url: '',
-            author: '',
-            services: [GreetingExtension::class => 'singleton'],
-            configs: [],
-            bindings: [],
-        );
-        $manifest = new Manifest(['acme/greet' => $info], '2026-04-22T00:00:00+00:00');
-
-        $view = new View(new EngineFactory($config, $manifest, $container), new HtmlFormatter($config));
+        $view = new View(new EngineFactory($config, $container, [GreetingExtension::class]), new HtmlFormatter($config));
 
         self::assertSame("hello, world\n", $view->render('greet.twig', ['name' => 'world']));
     }
@@ -91,9 +78,8 @@ final class EndToEndTest extends TestCase
 
     private function makeView(TemplateConfig $config): View
     {
-        $manifest = new Manifest([], '2026-04-22T00:00:00+00:00');
 
-        return new View(new EngineFactory($config, $manifest, new ArrayContainer()), new HtmlFormatter($config));
+        return new View(new EngineFactory($config, new ArrayContainer()), new HtmlFormatter($config));
     }
 
     /**

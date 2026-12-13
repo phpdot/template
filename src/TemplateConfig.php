@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Template;
 
 use PHPdot\Container\Attribute\Config;
+use PHPdot\Template\Exception\TemplateException;
 
 #[Config('template')]
 final readonly class TemplateConfig
@@ -34,6 +35,9 @@ final readonly class TemplateConfig
      *                                                      is ignored: {@see HtmlFormatter} decides
      *                                                      it per input, because the wrong value
      *                                                      silently discards a document's head.
+     * @param array<int, string> $statusPages A status to the template its page is: a bodyless response with that
+     *                                        status gets it (StatusPages), and an exception's page is its status's,
+     *                                        else 500's (TemplateRenderer)
      */
     public function __construct(
         public array $paths = ['__main__' => []],
@@ -45,5 +49,12 @@ final readonly class TemplateConfig
         public string|false $autoescape = 'html',
         public bool $format = true,
         public array $formatOptions = [],
-    ) {}
+        public array $statusPages = [],
+    ) {
+        foreach ($statusPages as $status => $template) {
+            if ($status < 400 || $status > 599 || $template === '') {
+                throw new TemplateException('config/template.php: statusPages maps an error status (400 to 599) to a template name.');
+            }
+        }
+    }
 }

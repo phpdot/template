@@ -1,8 +1,8 @@
 # phpdot/template
 
 Swoole-safe [Twig](https://twig.symfony.com/) integration for PHPdot. A single `Twig\Environment` is
-built once per worker and shared across coroutines; Twig extensions are auto-discovered from installed
-package manifests and resolved through the container. Application code touches only the small `View`
+built once per worker and shared across coroutines; the Twig extensions installed packages ship are found
+through the package manifest and resolved through the container. Application code touches only the small `View`
 API.
 
 ## Table of Contents
@@ -48,7 +48,7 @@ use PHPdot\Template\TemplateConfig;
 use PHPdot\Template\View;
 
 $config  = new TemplateConfig(paths: ['__main__' => [__DIR__ . '/views']]);
-$factory = new EngineFactory($config, $manifest, $container);
+$factory = new EngineFactory($config, $container, [MyExtension::class]);
 $view    = new View($factory, new HtmlFormatter($config));
 
 echo $view->render('hello.twig', ['name' => 'Omar']);
@@ -103,17 +103,26 @@ throws `MissingServiceException`, naming the service it needs.
 405, a bare 403:
 
 ```php
-use PHPdot\Template\Middleware\StatusPages;
-
-new StatusPages($view, [
-    404 => 'Errors/not-found.html.twig',
-    403 => 'Errors/status.html.twig',
-    405 => 'Errors/status.html.twig',
-], tracer: $tracer);
+// config/template.php
+return [
+    'statusPages' => [
+        404 => 'Errors/not-found.html.twig',
+        405 => 'Errors/status.html.twig',
+        500 => 'Errors/status.html.twig',
+    ],
+];
 ```
 
-The status and the headers are kept; only the body is filled. A response that already has a body, a status
-without a template, and a request that accepts JSON are left alone. The template receives `status` and
+In a phpdot application the provider (`TemplateDefinitions`) builds `StatusPages` from that map; put it in the
+pipeline. The status and the headers are kept; only the body is filled. A response that already has a body and a
+status without a template are left alone. A request that accepts JSON gets phpdot/error-handler's problem+json
+(`JsonRenderer::forStatus()`), the shape an exception answers with, so naming status pages needs
+phpdot/error-handler, or the boot stops.
+
+**The error page.** `TemplateRenderer` is phpdot/error-handler's production page from the same map: an exception
+shows the page named for its status, else the one for 500. Without either, or when the template itself fails
+(logged as `error_page.failed` on `http`), the error handler's plain page answers. Choose it with
+`config/error-handler.php` `'page' => 'template'`. The template receives `status` and
 `trace` — the trace id when a tracer is given, else null — so a visitor can report a reference that finds
 their request in the logs:
 
@@ -151,8 +160,11 @@ inert until a console loads it, so standalone consumers pay nothing for it.
 ## Architecture
 
 `View` delegates to `EngineFactory`, which builds the shared `Twig\Environment` on first use — wiring the
-filesystem loader from the configured paths and registering every Twig extension advertised by an
-installed package's `Manifest`, each resolved as a singleton through the container. The environment is
+filesystem loader from the configured paths and registering every Twig extension it is given — in a phpdot
+application, every one an installed package ships (`ManifestInterface::implementing()`) — each resolved as a
+singleton through the container. The extensions that read something per request (the session's CSRF token, the
+CSP nonce, the current route, the translator) look it up through the container at each call: Twig keeps a loaded
+runtime for the environment's whole life, so a runtime holding them would serve the first request's to every other. The environment is
 built once and reused, which keeps it safe to share across Swoole coroutines.
 
 ```mermaid

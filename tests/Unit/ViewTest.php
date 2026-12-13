@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Template\Tests\Unit;
 
-use PHPdot\Package\Manifest;
 use PHPdot\Template\EngineFactory;
 use PHPdot\Template\Exception\TemplateNotFoundException;
 use PHPdot\Template\Exception\TemplateRenderException;
@@ -23,8 +22,7 @@ final class ViewTest extends TestCase
     protected function setUp(): void
     {
         $config = new TemplateConfig(paths: ['__main__' => [__DIR__ . '/../fixtures/views']], format: false);
-        $manifest = new Manifest([], '2026-04-22T00:00:00+00:00');
-        $factory = new EngineFactory($config, $manifest, new ArrayContainer());
+        $factory = new EngineFactory($config, new ArrayContainer());
 
         $this->view = new View($factory, new HtmlFormatter($config));
     }

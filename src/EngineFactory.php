@@ -16,30 +16,27 @@ declare(strict_types=1);
 
 namespace PHPdot\Template;
 
-use PHPdot\Container\Attribute\Singleton;
-use PHPdot\Package\Manifest;
 use Psr\Container\ContainerInterface;
 use Twig\Environment;
 use Twig\Extension\DebugExtension;
 use Twig\Extension\ExtensionInterface;
 use Twig\Loader\FilesystemLoader;
 
-#[Singleton]
 final class EngineFactory
 {
     private null|Environment $environment = null;
 
     /**
-     * Wire the factory to its config, package manifest, and container.
+     * Wire the factory to its config, its container and the extensions installed packages ship.
      *
      * @param TemplateConfig $config Template paths and rendering flags
-     * @param Manifest $manifest Source of the packages whose Twig extensions are auto-discovered
-     * @param ContainerInterface $container Resolves each discovered extension class to an instance
+     * @param ContainerInterface $container Resolves each extension class to an instance
+     * @param list<class-string<ExtensionInterface>> $extensions The Twig extensions added to the environment
      */
     public function __construct(
         private readonly TemplateConfig $config,
-        private readonly Manifest $manifest,
         private readonly ContainerInterface $container,
+        private readonly array $extensions = [],
     ) {}
 
     /**
@@ -82,11 +79,7 @@ final class EngineFactory
             $environment->addExtension(new DebugExtension());
         }
 
-        foreach (array_keys($this->manifest->allServices()) as $class) {
-            if (!is_subclass_of($class, ExtensionInterface::class)) {
-                continue;
-            }
-
+        foreach ($this->extensions as $class) {
             $extension = $this->container->get($class);
 
             if ($extension instanceof ExtensionInterface) {

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Template\Tests\Unit;
 
-use PHPdot\Package\Manifest;
-use PHPdot\Package\PackageInfo;
 use PHPdot\Template\EngineFactory;
 use PHPdot\Template\TemplateConfig;
 use PHPdot\Template\Tests\Stubs\ArrayContainer;
@@ -81,40 +79,15 @@ final class EngineFactoryTest extends TestCase
         self::assertFalse($environment->hasExtension(DebugExtension::class));
     }
 
-    public function test_extensions_are_discovered_from_manifest(): void
+    public function test_the_extensions_it_is_given_are_added(): void
     {
         $config = new TemplateConfig(paths: ['__main__' => [$this->viewsDir]]);
         $container = new ArrayContainer();
         $container->set(GreetingExtension::class, new GreetingExtension());
 
-        $manifest = $this->makeManifest([GreetingExtension::class => 'singleton']);
-        $factory = new EngineFactory($config, $manifest, $container);
+        $factory = new EngineFactory($config, $container, [GreetingExtension::class]);
 
-        $environment = $factory->environment();
-
-        self::assertTrue($environment->hasExtension(GreetingExtension::class));
-    }
-
-    public function test_non_extension_services_are_ignored(): void
-    {
-        $config = new TemplateConfig(paths: ['__main__' => [$this->viewsDir]]);
-        $manifest = $this->makeManifest([TemplateConfig::class => 'singleton']);
-        $factory = new EngineFactory($config, $manifest, new ArrayContainer());
-
-        $environment = $factory->environment();
-
-        self::assertFalse($environment->hasExtension(TemplateConfig::class));
-    }
-
-    public function test_unknown_classes_are_skipped(): void
-    {
-        $config = new TemplateConfig(paths: ['__main__' => [$this->viewsDir]]);
-        $manifest = $this->makeManifest(['Acme\\DoesNotExist' => 'singleton']);
-        $factory = new EngineFactory($config, $manifest, new ArrayContainer());
-
-        $factory->environment();
-
-        $this->addToAssertionCount(1);
+        self::assertTrue($factory->environment()->hasExtension(GreetingExtension::class));
     }
 
     public function test_environment_is_cached(): void
@@ -126,24 +99,6 @@ final class EngineFactoryTest extends TestCase
 
     private function makeFactory(TemplateConfig $config): EngineFactory
     {
-        return new EngineFactory($config, $this->makeManifest([]), new ArrayContainer());
-    }
-
-    /**
-     * @param array<string, string> $services
-     */
-    private function makeManifest(array $services): Manifest
-    {
-        $info = new PackageInfo(
-            name: 'acme/test',
-            description: '',
-            url: '',
-            author: '',
-            services: $services,
-            configs: [],
-            bindings: [],
-        );
-
-        return new Manifest(['acme/test' => $info], '2026-04-22T00:00:00+00:00');
+        return new EngineFactory($config, new ArrayContainer());
     }
 }

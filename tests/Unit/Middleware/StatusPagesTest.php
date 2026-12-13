@@ -14,11 +14,11 @@ namespace PHPdot\Template\Tests\Unit\Middleware;
 use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Contracts\Logs\WriterInterface;
+use PHPdot\ErrorHandler\Renderer\JsonRenderer;
 use PHPdot\Http\Message\Response;
 use PHPdot\Http\Message\ServerRequest;
 use PHPdot\Logs\CoreTracer;
 use PHPdot\Logs\ScopeManager;
-use PHPdot\Package\Manifest;
 use PHPdot\Template\EngineFactory;
 use PHPdot\Template\HtmlFormatter;
 use PHPdot\Template\Middleware\StatusPages;
@@ -47,7 +47,7 @@ final class StatusPagesTest extends TestCase
         $config = new TemplateConfig(paths: ['__main__' => [__DIR__ . '/../../fixtures/views']], format: false);
 
         $this->view = new View(
-            new EngineFactory($config, new Manifest([], '2026-04-22T00:00:00+00:00'), new ArrayContainer()),
+            new EngineFactory($config, new ArrayContainer()),
             new HtmlFormatter($config),
         );
     }
@@ -79,8 +79,6 @@ final class StatusPagesTest extends TestCase
             'a status without a page' => [new Response(410), 'text/html'],
             'a page that succeeded' => [new Response(200), 'text/html'],
             'a response that has a body' => [new Response(404, [], 'custom'), 'text/html'],
-            'a caller asking for JSON' => [new Response(404), 'application/json'],
-            'a caller asking for problem JSON' => [new Response(404), 'application/problem+json'],
         ];
     }
 
@@ -93,6 +91,28 @@ final class StatusPagesTest extends TestCase
 
         self::assertSame($before, (string) $after->getBody());
         self::assertFalse($after->hasHeader('Content-Type'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function jsonCallers(): array
+    {
+        return [
+            'a caller asking for JSON' => ['application/json'],
+            'a caller asking for problem JSON' => ['application/problem+json'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('jsonCallers')]
+    public function aJsonCallerReadsTheProblemShapeAnExceptionAnswersWith(string $accept): void
+    {
+        $answer = $this->ask(new Response(404), accept: $accept);
+
+        self::assertSame(404, $answer->getStatusCode());
+        self::assertSame('application/problem+json; charset=UTF-8', $answer->getHeaderLine('Content-Type'));
+        self::assertSame(JsonRenderer::forStatus(404, null), (string) $answer->getBody());
     }
 
     #[Test]

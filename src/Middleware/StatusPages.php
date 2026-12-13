@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * Gives a page to a response that has a status and no body, such as the router's own 404 or 405.
- * The status and the headers are kept; only the body is filled, from the template mapped to the status.
+ * The status and the headers are kept; only the body is filled: from the template mapped to the status, or for a
+ * JSON request with phpdot/error-handler's problem+json, the shape an exception answers with.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -13,6 +14,7 @@ declare(strict_types=1);
 namespace PHPdot\Template\Middleware;
 
 use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\ErrorHandler\Renderer\JsonRenderer;
 use PHPdot\Template\View;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -38,17 +40,20 @@ final readonly class StatusPages implements MiddlewareInterface
         $template = $this->pages[$status] ?? null;
         $body = $response->getBody();
 
-        if ($template === null || $body->getSize() !== 0 || !$body->isWritable() || $this->wantsJson($request)) {
+        if ($template === null || $body->getSize() !== 0 || !$body->isWritable()) {
             return $response;
         }
 
-        $body->write($this->view->render($template, ['status' => $status, 'trace' => $this->tracer?->context()->traceId()]));
+        $trace = $this->tracer?->context()->traceId();
+        $json = $this->wantsJson($request);
+
+        $body->write($json ? JsonRenderer::forStatus($status, $trace) : $this->view->render($template, ['status' => $status, 'trace' => $trace]));
 
         if ($body->isSeekable()) {
             $body->rewind();
         }
 
-        return $response->withHeader('Content-Type', 'text/html; charset=UTF-8');
+        return $response->withHeader('Content-Type', $json ? 'application/problem+json; charset=UTF-8' : 'text/html; charset=UTF-8');
     }
 
     private function wantsJson(ServerRequestInterface $request): bool
