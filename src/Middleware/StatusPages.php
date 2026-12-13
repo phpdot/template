@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * Gives a page to a response that has a status and no body, such as the router's own 404 or 405.
  * The status and the headers are kept; only the body is filled: from the template mapped to the status, or for a
- * JSON request with phpdot/error-handler's problem+json, the shape an exception answers with.
+ * JSON request with phpdot/error-handler's problem+json, the shape an exception answers with, for every error
+ * status (400 and up), a page mapped or not.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -39,13 +40,13 @@ final readonly class StatusPages implements MiddlewareInterface
         $status = $response->getStatusCode();
         $template = $this->pages[$status] ?? null;
         $body = $response->getBody();
+        $json = $this->wantsJson($request);
 
-        if ($template === null || $body->getSize() !== 0 || !$body->isWritable()) {
+        if ($status < 400 || $body->getSize() !== 0 || !$body->isWritable() || (!$json && $template === null)) {
             return $response;
         }
 
         $trace = $this->tracer?->context()->traceId();
-        $json = $this->wantsJson($request);
 
         $body->write($json ? JsonRenderer::forStatus($status, $trace) : $this->view->render($template, ['status' => $status, 'trace' => $trace]));
 
@@ -58,6 +59,8 @@ final readonly class StatusPages implements MiddlewareInterface
 
     private function wantsJson(ServerRequestInterface $request): bool
     {
-        return str_contains(strtolower($request->getHeaderLine('Accept')), 'json');
+        $accept = strtolower($request->getHeaderLine('Accept'));
+
+        return str_contains($accept, '/json') || str_contains($accept, '+json');
     }
 }

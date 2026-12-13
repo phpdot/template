@@ -115,7 +115,8 @@ return [
 
 In a phpdot application the provider (`TemplateDefinitions`) builds `StatusPages` from that map; put it in the
 pipeline. The status and the headers are kept; only the body is filled. A response that already has a body and a
-status without a template are left alone. A request that accepts JSON gets phpdot/error-handler's problem+json
+status below 400 are left alone, and so is an error status without a template unless the request accepts JSON
+(`/json` or `+json`, any case): it gets phpdot/error-handler's problem+json for every error status
 (`JsonRenderer::forStatus()`), the shape an exception answers with, so naming status pages needs
 phpdot/error-handler, or the boot stops.
 

@@ -101,6 +101,7 @@ final class StatusPagesTest extends TestCase
         return [
             'a caller asking for JSON' => ['application/json'],
             'a caller asking for problem JSON' => ['application/problem+json'],
+            'a caller asking for a vendor JSON type, in capitals' => ['Application/VND.API+JSON'],
         ];
     }
 
@@ -113,6 +114,16 @@ final class StatusPagesTest extends TestCase
         self::assertSame(404, $answer->getStatusCode());
         self::assertSame('application/problem+json; charset=UTF-8', $answer->getHeaderLine('Content-Type'));
         self::assertSame(JsonRenderer::forStatus(404, null), (string) $answer->getBody());
+    }
+
+    #[Test]
+    public function aJsonCallerReadsTheProblemShapeForAStatusThatHasNoPage(): void
+    {
+        $answer = $this->ask(new Response(429), accept: 'application/json');
+
+        self::assertSame('application/problem+json; charset=UTF-8', $answer->getHeaderLine('Content-Type'));
+        self::assertSame(JsonRenderer::forStatus(429, null), (string) $answer->getBody());
+        self::assertSame('', (string) $this->ask(new Response(204), accept: 'application/json')->getBody(), 'only an error status gets a body');
     }
 
     #[Test]
