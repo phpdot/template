@@ -38,6 +38,8 @@ final readonly class TemplateConfig
      * @param array<int, string> $statusPages A status to the template its page is: a bodyless response with that
      *                                        status gets it (StatusPages), and an exception's page is its status's,
      *                                        else 500's (TemplateRenderer)
+     * @param list<string> $discoveryPaths The project's absolute folders scanned for its own Twig extensions; the
+     *                                     extensions installed packages ship come from the manifest
      */
     public function __construct(
         public array $paths = ['__main__' => []],
@@ -50,6 +52,7 @@ final readonly class TemplateConfig
         public bool $format = true,
         public array $formatOptions = [],
         public array $statusPages = [],
+        public array $discoveryPaths = [],
     ) {
         foreach ($statusPages as $status => $template) {
             if ($status < 400 || $status > 599 || $template === '') {

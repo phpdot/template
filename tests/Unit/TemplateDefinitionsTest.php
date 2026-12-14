@@ -11,12 +11,14 @@ namespace PHPdot\Template\Tests\Unit;
 
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\ErrorHandler\ErrorHandlerDefinitions;
 use PHPdot\ErrorHandler\ExceptionHandler;
 use PHPdot\ErrorHandler\Renderer\HtmlDevRenderer;
 use PHPdot\ErrorHandler\Renderer\JsonRenderer;
 use PHPdot\Package\PackageManager;
+use PHPdot\Template\Discovery\ProjectExtensions;
 use PHPdot\Template\EngineFactory;
 use PHPdot\Template\Exception\TemplateException;
 use PHPdot\Template\HtmlFormatter;
@@ -105,6 +107,39 @@ final class TemplateDefinitionsTest extends TestCase
         self::assertTrue($factory->environment()->hasExtension(GreetingExtension::class));
     }
 
+    #[Test]
+    public function theEngineHasTheProjectsOwnExtensionsFoundInItsFolders(): void
+    {
+        $factory = $this->container([], packaged: [], discoveryPaths: [dirname(__DIR__) . '/Stubs'])->get(EngineFactory::class);
+
+        self::assertInstanceOf(EngineFactory::class, $factory);
+        self::assertTrue($factory->environment()->hasExtension(GreetingExtension::class));
+        self::assertSame([GreetingExtension::class], ProjectExtensions::in([dirname(__DIR__) . '/Stubs', $this->dir . '/nowhere']));
+        self::assertSame([], ProjectExtensions::in([$this->dir . '/nowhere']));
+    }
+
+    #[Test]
+    public function extensionsKeptForOtherFoldersAreNeverRead(): void
+    {
+        $container = $this->container([], packaged: [], discoveryPaths: [dirname(__DIR__) . '/Stubs'], kept: KeptDiscovery::of([$this->dir . '/elsewhere'], [GreetingExtension::class]));
+
+        $this->expectException(TemplateException::class);
+        $this->expectExceptionMessage('vendor/bin/package optimize:clear');
+
+        $container->get(EngineFactory::class);
+    }
+
+    #[Test]
+    public function aKeptClassThatIsNoExtensionStopsTheEngineNotTheContainer(): void
+    {
+        $container = $this->container([], packaged: [], discoveryPaths: [dirname(__DIR__) . '/Stubs'], kept: KeptDiscovery::of([dirname(__DIR__) . '/Stubs'], [self::class]));
+
+        $this->expectException(TemplateException::class);
+        $this->expectExceptionMessage('optimize:clear');
+
+        $container->get(EngineFactory::class);
+    }
+
     /**
      * @param array<int, string> $statusPages
      */
@@ -120,20 +155,27 @@ final class TemplateDefinitionsTest extends TestCase
     /**
      * @param array<int, string> $statusPages
      * @param array<string, mixed> $more
+     * @param list<string> $packaged The extensions the manifest says installed packages ship
+     * @param list<string> $discoveryPaths The project's folders scanned for its own
+     * @param array<mixed>|null $kept What optimize kept for the project's extensions
      */
-    private function container(array $statusPages, array $more = []): ContainerInterface
+    private function container(array $statusPages, array $more = [], array $packaged = [GreetingExtension::class], array $discoveryPaths = [], array|null $kept = null): ContainerInterface
     {
-        $template = ['paths' => ['__main__' => [$this->dir . '/views']], 'format' => false, 'statusPages' => $statusPages];
+        $template = ['paths' => ['__main__' => [$this->dir . '/views']], 'format' => false, 'statusPages' => $statusPages, 'discoveryPaths' => $discoveryPaths];
         file_put_contents($this->dir . '/config/template.php', '<?php return ' . var_export($template, true) . ';');
         $config = new TemplateConfig(paths: ['__main__' => [$this->dir . '/views']], format: false, statusPages: $statusPages);
 
         return new ContainerBuilder()
             ->addDefinitions([
-                ...TemplateDefinitions::definitions(new Configuration($this->dir . '/config'), new class implements ManifestInterface {
+                ...TemplateDefinitions::definitions(new Configuration($this->dir . '/config'), new class ($packaged, $kept) implements ManifestInterface {
                     /**
-                     * @var list<string>
+                     * @param list<string> $services
+                     * @param array<mixed>|null $kept
                      */
-                    private array $services = [GreetingExtension::class];
+                    public function __construct(
+                        private array $services,
+                        private array|null $kept,
+                    ) {}
 
                     public function translationPaths(): array
                     {
@@ -160,7 +202,7 @@ final class TemplateDefinitionsTest extends TestCase
 
                     public function cached(string $name): array|null
                     {
-                        return null;
+                        return $name === ProjectExtensions::NAME ? $this->kept : null;
                     }
                 }),
                 TemplateConfig::class => $config,

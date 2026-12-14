@@ -163,7 +163,9 @@ inert until a console loads it, so standalone consumers pay nothing for it.
 `View` delegates to `EngineFactory`, which builds the shared `Twig\Environment` on first use — wiring the
 filesystem loader from the configured paths and registering every Twig extension it is given — in a phpdot
 application, every one an installed package ships (`ManifestInterface::implementing()`) — each resolved as a
-singleton through the container. The extensions that read something per request (the session's CSRF token, the
+singleton through the container — and every one the project writes in its own folders, `config/template.php`'s
+`discoveryPaths` (scanned for classes implementing `Twig\Extension\ExtensionInterface`; `php dot optimize` keeps the
+list as `template.extensions`, read only while those folders stay the same). The extensions that read something per request (the session's CSRF token, the
 CSP nonce, the current route, the translator) look it up through the container at each call: Twig keeps a loaded
 runtime for the environment's whole life, so a runtime holding them would serve the first request's to every other. The environment is
 built once and reused, which keeps it safe to share across Swoole coroutines.
