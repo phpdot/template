@@ -16,9 +16,14 @@ use PHPdot\Bun\Bun;
 use PHPdot\Bun\Config\BunConfig;
 use PHPdot\Bun\Manifest\ManifestAssetUrls;
 use PHPdot\Bun\Resources\AssetPipeline;
+use PHPdot\Container\ContainerBuilder;
+
+use function PHPdot\Container\scoped;
+
 use PHPdot\Contracts\Asset\AssetUrlsInterface;
 use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
+use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Http\Message\Response;
 use PHPdot\Http\Message\Uri;
@@ -32,17 +37,20 @@ use PHPdot\Session\SessionScope;
 use PHPdot\Template\Exception\MissingServiceException;
 use PHPdot\Template\Extension\AssetExtension;
 use PHPdot\Template\Extension\CspExtension;
-use PHPdot\Template\Extension\CsrfExtension;
 use PHPdot\Template\Extension\EmbedExtension;
 use PHPdot\Template\Extension\RoutingExtension;
+use PHPdot\Template\Extension\SessionExtension;
 use PHPdot\Template\Extension\TranslationExtension;
 use PHPdot\Template\Tests\Stubs\ArrayContainer;
 use PHPdot\Template\Tests\Stubs\Polyglot;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use Psr\Container\NotFoundExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
 use ReflectionClass;
+use RuntimeException;
 use Twig\Environment;
 use Twig\Error\RuntimeError;
 use Twig\Loader\ArrayLoader;
@@ -102,20 +110,64 @@ final class ExtensionsTest extends TestCase
     }
 
     #[Test]
-    public function csrfTokenIsTheSessionsTokenAndEmptyWithoutASession(): void
+    public function withoutTheSessionPackageThereIsNoTokenAndNothingFlashed(): void
     {
-        $withoutAScope = $this->render('[{{ csrf_token() }}]');
-        self::assertSame('[]', $withoutAScope);
+        self::assertSame('[][null]', $this->render('[{{ csrf_token() }}][{{ flash("success") ?? "null" }}]'));
+    }
 
+    #[Test]
+    public function beforeTheRequestHasASessionThereIsNoTokenAndNothingFlashed(): void
+    {
         $scope = new SessionScope();
-        $this->container->set(SessionScope::class, $scope);
 
-        self::assertSame('[]', $this->render('[{{ csrf_token() }}]'));
+        self::assertSame('[][null]', $this->renderWith($this->sessionContainer($scope), '[{{ csrf_token() }}][{{ flash("success") ?? "null" }}]'));
+    }
 
+    #[Test]
+    public function aFaultOfTheContainerIsNeverTakenForNoSession(): void
+    {
+        $container = new ContainerBuilder()
+            ->addDefinitions([
+                SessionInterface::class => scoped(static function (ContainerInterface $c): SessionInterface {
+                    $found = $c->get('a missing entry');
+
+                    return $found instanceof SessionInterface ? $found : throw new RuntimeException('Not a session.');
+                }),
+            ])
+            ->build();
+
+        try {
+            $this->renderWith($container, '[{{ csrf_token() }}]');
+            self::fail('a missing entry was read as no session');
+        } catch (RuntimeError $error) {
+            self::assertInstanceOf(NotFoundExceptionInterface::class, $error->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function csrfTokenIsTheSessionsToken(): void
+    {
+        $scope = new SessionScope();
         $session = new Session(SessionId::generate(), time(), time());
         $scope->set($session);
 
-        self::assertSame("[{$session->token()}]", $this->render('[{{ csrf_token() }}]'));
+        self::assertSame("[{$session->token()}]", $this->renderWith($this->sessionContainer($scope), '[{{ csrf_token() }}]'));
+    }
+
+    #[Test]
+    public function flashGivesOnlyWhatWasFlashedAndDrawsNothing(): void
+    {
+        $scope = new SessionScope();
+        $session = new Session(SessionId::generate(), time(), time());
+        $session->flash('success', 'Saved.');
+        $session->flash('errors', [['code' => '000010318', 'description' => 'Wrong']]);
+        $session->set('kept', 'not a flash');
+        $scope->set($session);
+
+        self::assertSame(
+            '[Saved.][000010318][null][null]',
+            $this->renderWith($this->sessionContainer($scope), '[{{ flash("success") }}][{{ flash("errors")[0].code }}][{{ flash("kept") ?? "null" }}][{{ flash("absent") ?? "null" }}]'),
+        );
     }
 
     #[Test]
@@ -210,10 +262,35 @@ final class ExtensionsTest extends TestCase
      */
     private function render(string $template, array $context = []): string
     {
+        return $this->renderWith($this->container, $template, $context);
+    }
+
+    /**
+     * The session bound as phpdot/session binds it: scoped, refused while the request has none.
+     */
+    private function sessionContainer(SessionScope $scope): ContainerInterface
+    {
+        return new ContainerBuilder()
+            ->addDefinitions([
+                SessionScope::class => $scope,
+                SessionInterface::class => scoped(static function (ContainerInterface $c): SessionInterface {
+                    $scope = $c->get(SessionScope::class);
+
+                    return $scope instanceof SessionScope ? $scope->session() : throw new RuntimeException('No session scope.');
+                }),
+            ])
+            ->build();
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function renderWith(ContainerInterface $container, string $template, array $context = []): string
+    {
         $twig = new Environment(new ArrayLoader(['page' => $template]), ['strict_variables' => true]);
 
-        foreach ([RoutingExtension::class, TranslationExtension::class, AssetExtension::class, CsrfExtension::class, CspExtension::class] as $class) {
-            $twig->addExtension(new $class($this->container));
+        foreach ([RoutingExtension::class, TranslationExtension::class, AssetExtension::class, SessionExtension::class, CspExtension::class] as $class) {
+            $twig->addExtension(new $class($container));
         }
 
         $twig->addExtension(new EmbedExtension());

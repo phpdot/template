@@ -82,6 +82,7 @@ long as one request. They are registered automatically. Each group works once it
 | `locale()` | Language in use, such as `en` | a `LocaleAwareInterface` (`phpdot/i18n`) |
 | `css('entry')`, `js('entry')` | Address of a built asset, on the base URL the build is configured with | `phpdot/bun` |
 | `csrf_token()` | CSRF token of the request's session | `phpdot/session` |
+| `flash('key')` | Value flashed under that key for this request, or null; it draws nothing | `phpdot/session` |
 | `csp_nonce()` | Nonce for an inline script tag | `phpdot/http-middleware` |
 | `value\|embed` | The value as JSON that is safe inside a `<script>` tag | — |
 
@@ -90,11 +91,12 @@ long as one request. They are registered automatically. Each group works once it
 <link rel="stylesheet" href="{{ css('app.css') }}">
 <a href="{{ url('mail.open', {id: 5}) }}" class="{{ route_is('mail') ? 'is-active' }}">{{ t('nav.mail') }}</a>
 <form method="post"><input type="hidden" name="_token" value="{{ csrf_token() }}"></form>
+{% if flash('success') %}<p class="alert">{{ flash('success') }}</p>{% endif %}
 <script nonce="{{ csp_nonce() }}">window.boot = {{ boot|embed }};</script>
 ```
 
 On a page where no route matched or no session exists — an error page — `route_is()` is false,
-`current_url()` and `csrf_token()` are empty, and nothing throws. A function whose package is not installed
+`current_url()` and `csrf_token()` are empty, `flash()` is null, and nothing throws. A function whose package is not installed
 throws `MissingServiceException`, naming the service it needs.
 
 ### Status pages
