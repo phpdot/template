@@ -149,12 +149,12 @@ final class TemplateDefinitionsTest extends TestCase
         $view = $this->container([])->get(View::class);
         self::assertInstanceOf(View::class, $view);
         $said = [];
-        $tracer = $this->createStub(TracerInterface::class);
+        $tracer = self::createStub(TracerInterface::class);
         $tracer->method('channel')->willReturnSelf();
         $tracer->method('error')->willReturnCallback(function (string $message, array $context) use (&$said): PendingLogInterface {
             $said[] = [$message, $context];
 
-            return $this->createStub(PendingLogInterface::class);
+            return self::createStub(PendingLogInterface::class);
         });
 
         $page = new TemplateRenderer($view, new TemplateConfig(statusPages: [500 => 'broken.html.twig']), $tracer);

@@ -19,8 +19,8 @@ API.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/contracts` | `^0.7` |
-| `phpdot/package` | `^0.7` |
+| `phpdot/attribute` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
 | `psr/container` | `^2.0` |
 | `psr/http-message` | `^2.0` |
 | `psr/http-server-handler` | `^1.0` |
