@@ -45,7 +45,11 @@ final readonly class TemplateRenderer implements RendererInterface
         try {
             return $this->view->render($template, ['status' => $context->statusCode, 'trace' => $context->traceId]);
         } catch (Throwable $failure) {
-            $this->tracer?->channel('http')->error('error_page.failed', ['exception' => $failure]);
+            /**
+             * What a template throws comes wrapped in the name of the template and its line; why is what it wraps.
+             */
+            $why = $failure->getPrevious() ?? $failure;
+            $this->tracer?->channel('http')->error('error_page.failed', ['class' => $why::class, 'reason' => $why->getMessage(), 'page' => $template, 'exception' => $failure]);
 
             return $this->plain->render($context);
         }

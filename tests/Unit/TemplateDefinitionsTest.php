@@ -11,6 +11,8 @@ namespace PHPdot\Template\Tests\Unit;
 
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
+use PHPdot\Contracts\Logs\PendingLogInterface;
+use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\ErrorHandler\ErrorHandlerDefinitions;
@@ -138,6 +140,31 @@ final class TemplateDefinitionsTest extends TestCase
         $this->expectExceptionMessage('optimize:clear');
 
         $container->get(EngineFactory::class);
+    }
+
+    #[Test]
+    public function aStatusPageThatFailsSaysInTheLogWhatFailed(): void
+    {
+        file_put_contents($this->dir . '/views/broken.html.twig', '{{ constant("NOWHERE::AT_ALL") }}');
+        $view = $this->container([])->get(View::class);
+        self::assertInstanceOf(View::class, $view);
+        $said = [];
+        $tracer = $this->createStub(TracerInterface::class);
+        $tracer->method('channel')->willReturnSelf();
+        $tracer->method('error')->willReturnCallback(function (string $message, array $context) use (&$said): PendingLogInterface {
+            $said[] = [$message, $context];
+
+            return $this->createStub(PendingLogInterface::class);
+        });
+
+        $page = new TemplateRenderer($view, new TemplateConfig(statusPages: [500 => 'broken.html.twig']), $tracer);
+        new ExceptionHandler('production', new HtmlDevRenderer(), $page, new JsonRenderer())->handle(new RuntimeException('first'));
+
+        self::assertCount(1, $said);
+        self::assertSame('error_page.failed', $said[0][0]);
+        self::assertSame('broken.html.twig', $said[0][1]['page']);
+        self::assertIsString($said[0][1]['reason']);
+        self::assertStringContainsString('NOWHERE', $said[0][1]['reason'], 'and not only the template and its line');
     }
 
     /**
